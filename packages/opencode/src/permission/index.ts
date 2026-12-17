@@ -71,7 +71,7 @@ const layer = Layer.effect(
       let needsAsk = false
 
       for (const pattern of request.patterns) {
-        const forced = CompanyPolicy.hardcodedAction(request.permission, pattern)
+        const forced = CompanyPolicy.hardcodedAction(request.permission)
         const rule: PermissionV1.Rule = forced
           ? { permission: request.permission, pattern: "*", action: forced }
           : evaluate(request.permission, pattern, ruleset, approved)
@@ -146,13 +146,7 @@ const layer = Layer.effect(
       yield* Deferred.succeed(existing.deferred, undefined)
       if (input.reply === "once") return
       // Company-mandated approval applies to each request, even when a client sends "always".
-      if (
-        existing.info.patterns.some(
-          (pattern) => CompanyPolicy.hardcodedAction(existing.info.permission, pattern) === "ask",
-        )
-      ) {
-        return
-      }
+      if (CompanyPolicy.hardcodedAction(existing.info.permission) === "ask") return
 
       for (const pattern of existing.info.always) {
         approved.push({
@@ -166,7 +160,7 @@ const layer = Layer.effect(
         if (item.info.sessionID !== existing.info.sessionID) continue
         const ok = item.info.patterns.every(
           (pattern) =>
-            (CompanyPolicy.hardcodedAction(item.info.permission, pattern) ??
+            (CompanyPolicy.hardcodedAction(item.info.permission) ??
               evaluate(item.info.permission, pattern, approved).action) === "allow",
         )
         if (!ok) continue

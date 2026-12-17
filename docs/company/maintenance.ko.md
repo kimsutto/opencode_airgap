@@ -6,7 +6,6 @@
 
 ## 사내 변경 범위
 
-- `packages/opencode/src/company/bash-allowlist.json`: 셸 명령 allow/ask 목록과 Windows 전용 목록. 나머지 명령은 deny.
 - `packages/opencode/src/company/tool-policy.json`: webfetch는 ask, websearch와 interactive_bash는 deny.
 - `packages/opencode/src/company/policy.ts`: 일반 설정과 저장 승인보다 사내 정책을 우선 적용.
 - `packages/opencode/src/company/compliance/`: 프롬프트·모델 응답·도구 요청/결과·승인 요청/응답을 감사 서버에 전송.
@@ -16,7 +15,8 @@
 
 회사 ask 요청은 '항상 허용'을 선택해도 해당 요청만 승인한다. 다른 대기 요청과 이후 요청은 각각 승인해야 한다.
 MCP는 원본 동작을 유지한다. 사용자 직접 셸(`!`), 플러그인 자체 프로세스/통신, 모델 공급자 통신까지 통제하는 OS·네트워크 sandbox는 아니다.
-허용 목록에는 파일을 변경할 수 있는 명령도 있다.
+이 브랜치(`security-temp-deploy`)는 임시 배포용으로 셸 명령 allow/ask/deny 목록을 뺐다. 셸 도구는 원본처럼 사용자·에이전트 권한 설정을 따르고, 감사 전송과 나머지 도구 정책은 그대로다.
+[반입 검증 체크리스트](checklist.ko.md)의 bash allow·승인·차단 항목은 이 브랜치에 해당하지 않는다.
 
 감사 envelope의 `user_id`는 로컬 IPv4이며 사번이 아니다. `ts`는 KST, `command`는 JSON 문자열이다.
 `assistant.message`에 원본 prompt와 response가 함께 들어간다. 전송은 최대 2회, 각 timeout 2초, 재시도 간격 250ms이며 로컬 감사 fallback은 없다.

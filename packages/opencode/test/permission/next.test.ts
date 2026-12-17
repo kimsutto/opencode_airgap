@@ -874,48 +874,61 @@ it.instance(
   { git: true },
 )
 
-for (const scenario of [
-  { name: "shell command", permission: "bash", patterns: ["curl --version"] },
-  { name: "mixed shell commands", permission: "bash", patterns: ["ls", "curl --version"] },
-  { name: "web request", permission: "webfetch", patterns: ["https://example.com"] },
-]) {
-  it.instance(
-    `company ask - always only approves the selected ${scenario.name}`,
-    () =>
-      Effect.gen(function* () {
-        const input = {
-          sessionID: SessionID.make("session_company"),
-          permission: scenario.permission,
-          patterns: scenario.patterns,
-          metadata: {},
-          always: ["*"],
-          ruleset: [],
-        }
-        const first = yield* ask({ ...input, id: PermissionV1.ID.make("per_company_first") }).pipe(Effect.forkScoped)
-        const second = yield* ask({ ...input, id: PermissionV1.ID.make("per_company_second") }).pipe(Effect.forkScoped)
-        yield* waitForPending(2)
+it.instance(
+  "company ask - always only approves the selected web request",
+  () =>
+    Effect.gen(function* () {
+      const input = {
+        sessionID: SessionID.make("session_company"),
+        permission: "webfetch",
+        patterns: ["https://example.com"],
+        metadata: {},
+        always: ["*"],
+        ruleset: [],
+      }
+      const first = yield* ask({ ...input, id: PermissionV1.ID.make("per_company_first") }).pipe(Effect.forkScoped)
+      const second = yield* ask({ ...input, id: PermissionV1.ID.make("per_company_second") }).pipe(Effect.forkScoped)
+      yield* waitForPending(2)
 
-        yield* reply({ requestID: PermissionV1.ID.make("per_company_first"), reply: "always" })
-        yield* Fiber.join(first)
-        expect((yield* list()).map((item) => item.id)).toEqual([PermissionV1.ID.make("per_company_second")])
+      yield* reply({ requestID: PermissionV1.ID.make("per_company_first"), reply: "always" })
+      yield* Fiber.join(first)
+      expect((yield* list()).map((item) => item.id)).toEqual([PermissionV1.ID.make("per_company_second")])
 
-        // A later request must still require its own approval, including in another session.
-        const later = yield* ask({
-          ...input,
-          id: PermissionV1.ID.make("per_company_later"),
-          sessionID: SessionID.make("session_company_other"),
-        }).pipe(Effect.forkScoped)
-        yield* waitForPending(2)
-        yield* reply({ requestID: PermissionV1.ID.make("per_company_second"), reply: "once" })
-        yield* Fiber.join(second)
-        expect((yield* list()).map((item) => item.id)).toEqual([PermissionV1.ID.make("per_company_later")])
-        yield* reply({ requestID: PermissionV1.ID.make("per_company_later"), reply: "reject" })
-        const result = yield* Fiber.await(later)
-        expect(Exit.isFailure(result)).toBe(true)
-      }),
-    { git: true },
-  )
-}
+      // A later request must still require its own approval, including in another session.
+      const later = yield* ask({
+        ...input,
+        id: PermissionV1.ID.make("per_company_later"),
+        sessionID: SessionID.make("session_company_other"),
+      }).pipe(Effect.forkScoped)
+      yield* waitForPending(2)
+      yield* reply({ requestID: PermissionV1.ID.make("per_company_second"), reply: "once" })
+      yield* Fiber.join(second)
+      expect((yield* list()).map((item) => item.id)).toEqual([PermissionV1.ID.make("per_company_later")])
+      yield* reply({ requestID: PermissionV1.ID.make("per_company_later"), reply: "reject" })
+      const result = yield* Fiber.await(later)
+      expect(Exit.isFailure(result)).toBe(true)
+    }),
+  { git: true },
+)
+
+it.instance(
+  "company policy - shell commands follow the session ruleset",
+  () =>
+    Effect.gen(function* () {
+      const input = {
+        sessionID: SessionID.make("session_company"),
+        permission: "bash",
+        patterns: ["uname -s", "curl --version"],
+        metadata: {},
+        always: [],
+      }
+      expect(yield* ask({ ...input, ruleset: [{ permission: "bash", pattern: "*", action: "allow" }] })).toBeUndefined()
+      expect(
+        yield* fail(ask({ ...input, ruleset: [{ permission: "bash", pattern: "curl *", action: "deny" }] })),
+      ).toBeInstanceOf(PermissionV1.DeniedError)
+    }),
+  { git: true },
+)
 
 it.instance(
   "company ask - wildcard approval cannot release a pending forced ask",
@@ -933,8 +946,8 @@ it.instance(
       const second = yield* ask({
         id: PermissionV1.ID.make("per_forced"),
         sessionID: SessionID.make("session_company"),
-        permission: "bash",
-        patterns: ["curl --version"],
+        permission: "webfetch",
+        patterns: ["https://example.com"],
         metadata: {},
         always: ["*"],
         ruleset: [],
@@ -948,8 +961,8 @@ it.instance(
       const denied = yield* fail(
         ask({
           sessionID: SessionID.make("session_company"),
-          permission: "bash",
-          patterns: ["forbidden-company-command"],
+          permission: "websearch",
+          patterns: ["forbidden company query"],
           metadata: {},
           always: [],
           ruleset: [{ permission: "*", pattern: "*", action: "allow" }],
